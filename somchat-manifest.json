@@ -1,0 +1,32 @@
+{
+  "name": "SOM_CHAT",
+  "short_name": "SOM_CHAT",
+  "description": "SOM_CHAT - Chat, Share, Connect",
+  "start_url": "./somchat.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#001a6a",
+  "theme_color": "#1250d0",
+  "lang": "so",
+  "icons": [
+    {
+      "src": "logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "logo-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
