@@ -9,7 +9,7 @@
     voiceGender: 'male',          // 'male' = nin, 'female' = naag
     subText: 'Chat • Share • Connect',
     music: true,                  // hees yar (la sameeyay koodka, fayl looma baahna)
-    audioUrl: '',                 // MP3 adiga kaa duubay (ikhtiyaari)
+    audioUrl: 'welcome.mp3',                 // MP3 adiga kaa duubay (ikhtiyaari)
     duration: 6500,
     oncePerSession: true
   };
