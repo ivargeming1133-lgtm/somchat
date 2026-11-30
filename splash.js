@@ -2,8 +2,8 @@
    Isticmaal: ku dar <script src="splash.js"></script> index.html (ka hor </body>) */
 (function () {
   var CFG = {
-    text: 'Welcome to Somjad Mafian',        // qoraalka shaashadda
-    voiceText: 'Welcome to Somjad Mafian', // waxa codka lagu dhawaaqayo
+    text: 'Welcome to Soomali_Chat',
+     voiceText: 'Welcome to Somali chat', // qoraalka shaashadda// waxa codka lagu dhawaaqayo
     subText: 'Ku soo dhawaaw',         // qoraalka yar
     audioUrl: '',                      // haddii aad rabto MP3 adiga kaa duubay, ku qor linkiga halkan
     videoUrl: '',                      // haddii aad rabto video dhab ah (mp4), ku qor linkiga halkan
