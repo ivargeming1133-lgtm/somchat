@@ -1,0 +1,162 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function me() {
+      return request.auth.uid;
+    }
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email == 'ivargeming1133@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+    function userDoc(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+    // Akoonka ma la xaddidin / ma la mamnuucin
+    function notBlocked() {
+      return !exists(userDoc(me()))
+        || (get(userDoc(me())).data.get('blocked', false) != true
+            && get(userDoc(me())).data.get('bannedUntil', 0) <= request.time.toMillis());
+    }
+    function ok() {
+      return signedIn() && notBlocked();
+    }
+    function hasBlocked(target) {
+      return exists(userDoc(target))
+        && get(userDoc(target)).data.get('blockedUsers', []).hasAny([me()]);
+    }
+
+    // ---------- Isticmaalayaasha ----------
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && me() == uid
+        && !('blocked' in request.resource.data)
+        && !('bannedUntil' in request.resource.data);
+      allow update: if (signedIn() && me() == uid
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['blocked', 'bannedUntil']))
+        || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Saaxiibada ----------
+    match /friends/{fid} {
+      allow read: if signedIn() && me() in resource.data.members;
+      allow create: if ok() && me() in request.resource.data.members
+        && request.resource.data.from == me();
+      allow update, delete: if ok() && me() in resource.data.members;
+    }
+
+    // ---------- Sheekada 1-ka-1 ----------
+    match /chats/{cid}/messages/{mid} {
+      function cmembers() {
+        return cid.split('_');
+      }
+      function cother() {
+        return cmembers()[0] == me() ? cmembers()[1] : cmembers()[0];
+      }
+      function inChat() {
+        return signedIn() && me() in cmembers();
+      }
+      allow read: if inChat();
+      allow create: if inChat() && notBlocked()
+        && request.resource.data.uid == me()
+        && !hasBlocked(cother());
+      allow update: if (inChat() && notBlocked()
+          && (resource.data.uid == me()
+              || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen', 'reactions'])))
+        || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Kooxaha ----------
+    match /groups/{gid} {
+      allow read: if signedIn() && me() in resource.data.members;
+      allow create: if ok() && me() in request.resource.data.members
+        && request.resource.data.createdBy == me();
+      allow update: if (ok() && me() in resource.data.members
+          && (me() in resource.data.admins
+              || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'admins'])
+                  && request.resource.data.members.size() < resource.data.members.size())))
+        || isAdmin();
+      allow delete: if (signedIn() && resource.data.createdBy == me()) || isAdmin();
+
+      match /messages/{mid} {
+        function gmembers() {
+          return get(/databases/$(database)/documents/groups/$(gid)).data.members;
+        }
+        allow read: if signedIn() && me() in gmembers();
+        allow create: if ok() && me() in gmembers() && request.resource.data.uid == me();
+        allow update: if (ok() && me() in gmembers()
+            && (resource.data.uid == me()
+                || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])))
+          || isAdmin();
+        allow delete: if isAdmin();
+      }
+    }
+
+    // ---------- Status ----------
+    match /statuses/{sid} {
+      allow read: if signedIn() && (me() in resource.data.viewers || resource.data.uid == me());
+      allow create: if ok() && request.resource.data.uid == me();
+      allow delete: if signedIn() && (resource.data.uid == me() || isAdmin());
+    }
+
+    // ---------- Wicitaannada ----------
+    match /calls/{id} {
+      allow read: if signedIn() && me() in resource.data.members;
+      allow create: if ok() && me() in request.resource.data.members
+        && request.resource.data.caller == me()
+        && !hasBlocked(request.resource.data.callee);
+      allow update, delete: if signedIn() && me() in resource.data.members;
+
+      match /cands/{cid} {
+        function cm() {
+          return get(/databases/$(database)/documents/calls/$(id)).data.members;
+        }
+        allow read, create, delete: if signedIn() && me() in cm();
+      }
+    }
+
+    // ---------- Habaynta app-ka (Cloudinary, TURN) ----------
+    match /config/{d} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // ---------- Muuqaal (posts dadweyne) ----------
+    match /posts/{pid} {
+      allow read: if signedIn();
+      allow create: if ok() && request.resource.data.uid == me();
+      allow update: if (ok()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'commentCount', 'shares']))
+        || isAdmin();
+      allow delete: if (signedIn() && resource.data.uid == me()) || isAdmin();
+
+      match /comments/{cid} {
+        allow read: if signedIn();
+        allow create: if ok() && request.resource.data.uid == me();
+        allow delete: if (signedIn() && (resource.data.uid == me()
+            || get(/databases/$(database)/documents/posts/$(pid)).data.uid == me()))
+          || isAdmin();
+      }
+    }
+
+    // ---------- Soo sheegidda ----------
+    match /reports/{rid} {
+      allow create: if ok() && request.resource.data.reporter == me();
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ---------- Taageero (Caawimaad: isticmaale <-> admin) ----------
+    match /support/{sid} {
+      allow create: if ok() && request.resource.data.uid == me()
+        && request.resource.data.text.size() <= 1500;
+      allow read: if signedIn() && (resource.data.uid == me() || isAdmin());
+      allow update, delete: if isAdmin();
+    }
+  }
+}
